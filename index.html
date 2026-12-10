@@ -152,7 +152,7 @@ const $=id=>document.getElementById(id), $$=s=>document.querySelectorAll(s);
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const PRESETS=[5,10,15,20,30,60];
-let mins=10;
+let mins=15;
 {const v=+lsGet('mins');if(PRESETS.includes(v))mins=v}
 let CYCLE=mins*60000;
 function calc(d){
