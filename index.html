@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizon Timer</title>
+<style>
+body{--bg:#000;--fg:#f4f6fb;--dim:#c3c9d6;--track:#262a33;--surface:#161a21;--line:#4b5262;--warn:#ffb020;--flash:#fff;--ring:var(--pick,#4fd1a5)}
+body[data-bg=white]{--bg:#fff;--fg:#14171f;--dim:#3f4655;--track:#e3e6ec;--surface:#fff;--line:#8d95a5;--warn:#b45309;--flash:#14171f}
+body[data-bg=grey]{--bg:#4a4d55;--fg:#fff;--dim:#eef0f4;--track:#63676f;--surface:#3b3e45;--line:#9096a1;--warn:#ffc24d}
+body.warn{--ring:var(--warn)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vmin;padding:58px 20px 20px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:focus-visible{outline:3px solid var(--fg);outline-offset:3px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+<style>
+.dial{position:relative;width:min(88vw,56vh);width:min(88vw,56dvh);aspect-ratio:1}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:5}
+#track{stroke:var(--track)}
+#arc{stroke:var(--ring);stroke-linecap:round}
+.mid{position:absolute;inset:0;display:grid;place-items:center}
+#left{position:relative;top:-.08em;font-size:min(20vw,15vh);font-weight:700;line-height:1}
+#status{position:absolute;left:0;right:0;top:calc(50% + min(10vw,7.5vh) - min(1.6vw,1.2vh) + 1.2vh);color:var(--ring);font-size:min(5vw,3vh)}
+#info{display:flex;align-items:center;justify-content:center;gap:.9em;font-size:clamp(17px,min(5.4vw,3.4vh),30px)}
+.t{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.k{font-size:.55em;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+#now,#next{font-weight:600}
+.arrow{color:var(--dim)}
+#msg{min-height:1.5em;max-width:34ch;color:var(--dim);font-size:15px}
+</style>
+<style>
+button,select{font:inherit;color:var(--fg);background:var(--track);border:0;border-radius:999px;cursor:pointer;min-height:48px}
+button{padding:12px 20px}
+select{padding:12px 16px}
+button:disabled,input:disabled+span{opacity:.4;cursor:default}
+.controls{display:flex;gap:10px;justify-content:center;align-items:center;transition:opacity .5s}
+.controls.idle{opacity:0;pointer-events:none}
+button.ic{width:48px;padding:0;display:grid;place-items:center}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ic .on,.ic[aria-pressed=true] .off{display:none}
+.ic[aria-pressed=true] .on{display:block}
+.ic[aria-pressed=true]{background:var(--ring);color:var(--onring,#000)}
+</style>
+<style>
+#panel{position:fixed;z-index:5;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:66vh;max-height:66dvh;display:flex;flex-direction:column;overflow:hidden;padding:0;text-align:left;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#panel[hidden]{display:none}
+@media (min-width:760px){#panel{left:auto;right:20px;bottom:20px;transform:none;width:370px;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px)}}
+#panel:focus{outline:none}
+.phead{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 4px}
+.pbody{flex:1;min-height:0;overflow:auto;padding:0 18px}
+.grp{margin:12px 0 0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.grp+.row{border-top:0}
+.phead h2{margin:0;font-size:18px}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 0;border-top:1px solid var(--track)}
+.lbl{font-weight:600}
+.help{display:block;margin-top:2px;font-size:13px;color:var(--dim)}
+.help[hidden]{display:none}
+.seg{display:flex;padding:3px;background:var(--track);border-radius:999px}
+.seg label,.swl{position:relative}
+.seg input,.swl input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.seg span{display:block;min-height:42px;padding:9px 14px;border-radius:999px;font-size:15px;line-height:24px}
+.seg input:checked+span{background:var(--fg);color:var(--bg);font-weight:600}
+.seg input:focus-visible+span,.swl input:focus-visible+.sw{outline:3px solid var(--fg);outline-offset:2px}
+.sws{display:flex;flex-wrap:wrap;gap:4px}
+.swl{display:block;width:42px;height:42px}
+.sw{display:block;width:28px;height:28px;margin:7px;border-radius:50%;border:1px solid var(--line)}
+.swl input:checked+.sw{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--fg)}
+.rb{background:conic-gradient(red,orange,yellow,green,blue,violet,red)}
+.toggle{min-width:64px;padding:0;background:none;display:grid;place-items:center;border-radius:14px}
+.track{position:relative;display:block;width:52px;height:30px;border-radius:999px;background:var(--track);border:1px solid var(--line);transition:background .2s}
+.track::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:var(--dim);transition:transform .2s,background .2s}
+.toggle[aria-checked=true] .track{background:var(--fg)}
+.toggle[aria-checked=true] .track::after{transform:translateX(22px);background:var(--bg)}
+.foot{display:flex;justify-content:flex-end;padding:10px 18px 14px;border-top:1px solid var(--track)}
+.btn{border:1px solid var(--line)}
+.cust{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px 10px}
+.sm{min-height:44px;padding:8px 16px}
+.bad{color:var(--warn)}
+.cust input[type=time]{width:140px;padding:0 8px}
+.row.dh .cust{width:100%;justify-content:flex-start}
+.help.bad{color:var(--warn)}
+input[type=range]{width:190px;max-width:100%;height:44px;margin:0;background:none;accent-color:var(--fg);cursor:pointer}
+input[type=time]{width:88px;min-height:44px;padding:0 10px;font:inherit;text-align:center;color:var(--fg);background:var(--track);border:1px solid var(--line);border-radius:12px}
+#dayrow{position:fixed;z-index:1;top:10px;left:12px;right:12px;display:flex;align-items:center;gap:10px}
+#dayrow[hidden]{display:none}
+#daystat{position:absolute;left:0;right:0;top:100%;margin-top:2px;text-align:center;font-size:13px;color:var(--dim)}
+.de{flex:none;font-size:13px;font-weight:600;color:var(--dim)}
+button.de{min-height:0;margin:-10px -6px;padding:10px 6px;font:inherit;font-size:13px;font-weight:600;background:none;border-radius:8px;text-decoration:underline dotted;text-underline-offset:3px}
+#dpop{position:fixed;z-index:6;top:52px;min-width:190px;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 14px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.45);text-align:left}
+#dpop[hidden]{display:none}
+#dpop.left{left:12px}
+#dpop.right{right:12px}
+#dpop input[type=time]{width:100%}
+#dpop .help{margin:0;min-height:0}
+#dpop .help:empty{display:none}
+#day{position:relative;flex:1;min-width:0;height:18px;display:flex;align-items:center}
+.dt{position:relative;width:100%;height:8px;border-radius:4px;overflow:hidden;background:var(--track)}
+#dayfill{height:100%;background:var(--pick,#4fd1a5);transform-origin:left;transform:scaleX(0)}
+.dt::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent calc(100%*var(--o,0) - 1px),var(--bg) calc(100%*var(--o,0) - 1px),var(--bg) calc(100%*var(--o,0) + 1px),transparent calc(100%*var(--o,0) + 1px),transparent calc(100%*var(--o,0) + 100%/var(--n,24) - 1px))}
+#day.nodiv .dt::after{display:none}
+#daydot{position:absolute;top:50%;left:clamp(8px,calc(var(--p,0)*100%),calc(100% - 8px));width:16px;height:16px;border-radius:50%;background:var(--fg);border:3px solid var(--bg);transform:translate(-50%,-50%)}
+#left.nosec{font-size:min(15vw,11vh)}
+body.final #left{color:var(--ring)}
+body.final #arc,body.final #track{stroke-width:7}
+.bit{position:fixed;width:9px;height:15px;pointer-events:none}
+#flash{position:fixed;inset:0;background:var(--flash);opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<h1 class="vh">Clock countdown</h1>
+<div id="dayrow"><button id="dayL" class="de" type="button" aria-haspopup="dialog"></button><div id="day" role="progressbar" aria-label="Day progress, from start time to end time" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="dt"><div id="dayfill"></div></div><i id="daydot"></i></div><button id="dayR" class="de" type="button" aria-haspopup="dialog"></button><div id="daystat" aria-hidden="true"></div></div>
+<div class="dial">
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle id="track" cx="50" cy="50" r="46"/><circle id="arc" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100 100"/></svg>
+<div class="mid"><div id="left" role="timer" aria-label="Time left">--:--</div><div id="status"></div></div>
+</div>
+<div id="info"><div class="t"><span class="k">Now</span><span id="now"></span></div><span class="arrow" aria-hidden="true">→</span><div class="t"><span class="k">Ends</span><span id="next"></span></div></div>
+<div id="msg" role="status"></div>
+<div class="controls" id="controls">
+<select id="length" aria-label="Countdown length"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">60 min</option></select>
+<button id="sound" class="ic" type="button" aria-pressed="false" aria-label="Sound" title="Turn sound on"><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg><svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+<button id="full" class="ic" type="button" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<button id="gear" class="ic" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.8 1.7.7 2.3-1.6 2.4 2.4-1.6 2.3.7 1.7 2.8.5v3.4l-2.8.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.8h-3.4l-.5-2.8-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.8-.5v-3.4l2.8-.5.7-1.7-1.6-2.3 2.4-2.4 2.3 1.6 1.7-.7zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg></button>
+</div>
+<div id="panel" role="dialog" aria-labelledby="ptitle" tabindex="-1" hidden>
+<div class="phead"><h2 id="ptitle">Settings</h2><button id="close" class="ic" type="button" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="pbody">
+<h3 class="grp">Alerts</h3>
+<div class="row" role="radiogroup" aria-labelledby="l-mode"><span class="lbl" id="l-mode">Alert sound</span><div class="seg"><label><input type="radio" name="mode" value="voice"><span>Say time</span></label><label><input type="radio" name="mode" value="chime"><span>Chime</span></label></div></div>
+<div class="row" role="radiogroup" aria-labelledby="l-fx"><span class="lbl" id="l-fx">Visual alert</span><div class="seg"><label><input type="radio" name="fx" value="flash"><span>Flash</span></label><label><input type="radio" name="fx" value="confetti"><span>Confetti</span></label><label><input type="radio" name="fx" value="none"><span>None</span></label></div></div>
+<div class="row"><span class="lbl" id="l-vol">Volume</span><input id="vol" type="range" min="0" max="100" step="5" aria-labelledby="l-vol"></div>
+<div class="row"><div><span class="lbl" id="l-vib">Vibrate at zero</span><span class="help" id="vibHelp" hidden>Not available on this device</span></div><button id="vib" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="l-vib"><span class="track"></span></button></div>
+<div class="row"><div><span class="lbl" id="l-warnsay">Say "one minute left"</span></div><button id="warnsay" class="toggle" type="button" role="switch" aria-checked="true" aria-labelledby="l-warnsay"><span class="track"></span></button></div>
+<div class="row"><div><span class="lbl" id="l-last10">Count the last 10 seconds</span><span class="help">Ticks and a bigger number</span></div><button id="last10" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="l-last10"><span class="track"></span></button></div>
+<h3 class="grp">Look</h3>
+<div class="row" role="radiogroup" aria-labelledby="l-bg"><span class="lbl" id="l-bg">Background</span><div class="sws"><label class="swl"><input type="radio" name="bg" value="black" aria-label="Black"><span class="sw" style="background:#000"></span></label><label class="swl"><input type="radio" name="bg" value="white" aria-label="White"><span class="sw" style="background:#fff"></span></label><label class="swl"><input type="radio" name="bg" value="grey" aria-label="Grey"><span class="sw" style="background:#4a4d55"></span></label></div></div>
+<div class="row" role="radiogroup" aria-labelledby="l-ring"><span class="lbl" id="l-ring">Ring colour</span><div class="sws"><label class="swl"><input type="radio" name="ring" value="rainbow" aria-label="Rainbow"><span class="sw rb"></span></label><label class="swl"><input type="radio" name="ring" value="#4fd1a5" aria-label="Green"><span class="sw" style="background:#4fd1a5"></span></label><label class="swl"><input type="radio" name="ring" value="#3b82f6" aria-label="Blue"><span class="sw" style="background:#3b82f6"></span></label><label class="swl"><input type="radio" name="ring" value="#8b5cf6" aria-label="Purple"><span class="sw" style="background:#8b5cf6"></span></label><label class="swl"><input type="radio" name="ring" value="#ec4899" aria-label="Pink"><span class="sw" style="background:#ec4899"></span></label><label class="swl"><input type="radio" name="ring" value="#ef4444" aria-label="Red"><span class="sw" style="background:#ef4444"></span></label><label class="swl"><input type="radio" name="ring" value="#f97316" aria-label="Orange"><span class="sw" style="background:#f97316"></span></label></div></div>
+<div class="row"><div><span class="lbl" id="l-secs">Show seconds</span><span class="help">Off shows whole minutes only</span></div><button id="secs" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="l-secs"><span class="track"></span></button></div>
+<div class="row"><div><span class="lbl" id="l-awake">Keep screen on</span><span class="help" id="awakeHelp" hidden>Not available in this browser</span></div><button id="awake" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="l-awake"><span class="track"></span></button></div>
+<div class="row"><div><span class="lbl" id="l-daybar">Day bar</span><span class="help">Fills across the top of the page</span></div><button id="daybar" class="toggle" type="button" role="switch" aria-checked="false" aria-labelledby="l-daybar"><span class="track"></span></button></div>
+<div class="row dh"><div><span class="lbl" id="l-dh">Day bar hours</span><span class="help" id="dhelp">Midnight to midnight</span></div><div class="cust"><input id="dstart" type="time" value="09:30" aria-label="Day bar starts at"><span aria-hidden="true">to</span><input id="dend" type="time" value="18:00" aria-label="Day bar ends at"><button id="dreset" class="btn sm" type="button" hidden>Reset</button></div></div>
+</div>
+<div class="foot"><button id="test" class="btn" type="button">Test alert</button></div>
+</div>
+<div id="dpop" role="dialog" aria-labelledby="dplabel" hidden><label id="dplabel" class="lbl" for="dpick">Start time</label><input id="dpick" type="time"><div id="dpmsg" class="help bad" role="status"></div><button id="dpdone" class="btn sm" type="button">Done</button></div>
+<div id="live" class="vh" aria-live="polite"></div>
+<div id="flash"></div>
+<script>
+const $=id=>document.getElementById(id), $$=s=>document.querySelectorAll(s);
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const PRESETS=[5,10,15,20,30,60];
+let mins=10;
+{const v=+lsGet('mins');if(PRESETS.includes(v))mins=v}
+let CYCLE=mins*60000;
+function calc(d){
+  const into=(d-new Date(d.getFullYear(),d.getMonth(),d.getDate()))%CYCLE;
+  const left=CYCLE-into;
+  return {into,left,end:Math.round((d.getTime()+left)/1000)};
+}
+const setText=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+const h12=new Intl.DateTimeFormat([],{hour:'numeric'}).resolvedOptions().hour12;
+const fmtFull=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const fmtTime=d=>d.toLocaleTimeString([],h12&&d.getMinutes()===0?{hour:'numeric'}:{hour:'numeric',minute:'2-digit'});
+function announce(m){const el=$('live');el.textContent='';setTimeout(()=>{el.textContent=m},60)}
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ctx=null,master=null,on=true,booked=0,tickBooked=0,notes=[],beeps=[],last=0,wasWarn=null,lastSec=0,awakeNote='';
+let bgSel='black',ringSel='rainbow',lastDay='',divKey='',dayS=570,dayE=1080;
+let vol=.85;{const v=parseFloat(lsGet('vol'));if(v>=0&&v<=1)vol=v}
+const setVol=()=>{if(master)master.gain.value=vol*vol*1.4};
+function chime(at){
+  return [660,880,1320].map((f,i)=>{
+    const o=ctx.createOscillator(),g=ctx.createGain(),t=at+i*0.28;
+    o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.35,t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
+    o.connect(g).connect(master);o.start(t);o.stop(t+1);
+    return o;
+  });
+}
+function beep(at){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=1000;
+  g.gain.setValueAtTime(0.0001,at);
+  g.gain.exponentialRampToValueAtTime(0.3,at+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,at+0.14);
+  o.connect(g).connect(master);o.start(at);o.stop(at+0.2);
+  return o;
+}
+const canTalk='speechSynthesis' in window;
+let mode=canTalk?'voice':'chime';
+try{if(localStorage.getItem('mode')==='chime')mode='chime'}catch(e){}
+if(canTalk)document.addEventListener('pointerup',()=>{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)},{once:true,capture:true});
+function speak(text){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.volume=vol;
+  speechSynthesis.speak(u);
+}
+const say=()=>speak("It's "+fmtTime(new Date()));
+function preview(){if(mode==='voice')say();else notes=notes.concat(chime(ctx.currentTime))}
+function cancel(){[...notes,...beeps].forEach(o=>{try{o.stop();o.disconnect()}catch(e){}});notes=[];beeps=[];booked=0;tickBooked=0}
+let fx='confetti';
+try{const v=localStorage.getItem('fx');if(['flash','confetti','none'].includes(v))fx=v;else if(localStorage.getItem('flash')==='off')fx='none'}catch(e){}
+function clearFx(){$('flash').getAnimations().forEach(a=>a.cancel());$('flash').style.opacity=0;$$('.bit').forEach(b=>b.remove())}
+function confetti(){
+  const still=reduce();
+  const cols=['#ef4444','#f59e0b','#facc15','#22c55e','#3b82f6','#8b5cf6','#ec4899'];
+  for(let i=0;i<150;i++){
+    const b=document.createElement('i'),x=Math.random()*100;
+    b.className='bit';
+    b.style.cssText='left:'+x+'vw;top:'+(still?Math.random()*95+'vh':'-20px')+';background:'+cols[i%cols.length];
+    document.body.append(b);
+    if(still){setTimeout(()=>b.remove(),2000);continue}
+    b.animate([{transform:'translate(0,0) rotate(0deg)'},{transform:'translate('+(Math.random()*30-15)+'vw,110vh) rotate('+(Math.random()*1440-720)+'deg)'}],
+      {duration:2000+Math.random()*1800,delay:Math.random()*600,easing:'cubic-bezier(.3,.2,.7,1)',fill:'both'}).onfinish=()=>b.remove();
+  }
+}
+function flash(){
+  clearFx();
+  if(fx==='none')return;
+  if(fx==='confetti'){confetti();return}
+  const f=$('flash');
+  if(reduce()){f.style.opacity=.5;setTimeout(()=>f.style.opacity=0,2000);return}
+  f.animate([{opacity:0},{opacity:.9},{opacity:0}],{duration:900,iterations:3});
+}
+/* extra alert options */
+const opt={warnsay:true,last10:false,vib:false,daybar:true,secs:false};
+const canVib=typeof navigator.vibrate==='function';
+function buzz(){if(opt.vib&&canVib){try{navigator.vibrate([250,120,250])}catch(e){}}}
+for(const k of Object.keys(opt)){
+  const el=$(k),stored=lsGet(k);
+  opt[k]=(k==='daybar'||k==='warnsay')?stored!=='off':stored==='on'&&!(k==='vib'&&!canVib);
+  const show=()=>el.setAttribute('aria-checked',opt[k]);
+  el.onclick=()=>{
+    opt[k]=!opt[k];lsSet(k,opt[k]?'on':'off');show();
+    if(k==='last10'){cancel();tick()}
+    if(k==='vib'&&opt.vib)buzz();
+    if(k==='secs')tick();
+    if(k==='daybar'){$('dayrow').hidden=!opt.daybar;closeDp(false);tick()}
+  };
+  show();
+}
+$('dayrow').hidden=!opt.daybar;
+/* day bar hours */
+const toMin=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?+m[1]*60+ +m[2]:null};
+function dhelp(t,bad){const h=$('dhelp');h.textContent=t;h.classList.toggle('bad',!!bad)}
+function dayText(){const f=m=>fmtTime(new Date(2000,0,1,0,m));return dayS===0&&dayE===1440?'Midnight to midnight':f(dayS)+' to '+f(dayE)}
+function applyDay(sv,ev,save){
+  const s0=toMin(sv),e0=toMin(ev);
+  if(s0===null||e0===null)return false;
+  const e=e0===0?1440:e0;
+  if(e-s0<30)return false;
+  dayS=s0;dayE=e;
+  if(save){lsSet('dstart',sv);lsSet('dend',ev)}
+  $('dreset').hidden=dayS===570&&dayE===1080;
+  dhelp(dayText(),false);lastDay='';
+  return true;
+}
+{const sv=lsGet('dstart'),ev=lsGet('dend');if(sv&&ev&&applyDay(sv,ev,false)){$('dstart').value=sv;$('dend').value=ev}else applyDay('09:30','18:00',false)}
+const onDayInput=()=>{if(applyDay($('dstart').value,$('dend').value,true))tick();else dhelp('The end must be at least 30 minutes after the start',true)};
+$('dstart').onchange=onDayInput;$('dend').onchange=onDayInput;
+$('dreset').onclick=()=>{$('dstart').value='09:30';$('dend').value='18:00';applyDay('09:30','18:00',true);tick()};
+/* tap the start or end time on the bar to change it */
+const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+let dpWhich=null;
+function openDp(which){
+  if(dpWhich===which){closeDp(true);return}
+  dpWhich=which;
+  $('dpop').classList.toggle('left',which==='start');
+  $('dpop').classList.toggle('right',which!=='start');
+  $('dplabel').textContent=which==='start'?'Start time':'End time';
+  $('dpick').value=hhmm(which==='start'?dayS:dayE);
+  $('dpmsg').textContent='';
+  $('dpop').hidden=false;
+  $('dpick').focus();
+  try{$('dpick').showPicker()}catch(e){}
+}
+function closeDp(refocus){
+  if(!dpWhich)return;
+  const b=dpWhich==='start'?$('dayL'):$('dayR');
+  dpWhich=null;$('dpop').hidden=true;
+  if(refocus)b.focus();
+}
+$('dayL').onclick=()=>openDp('start');
+$('dayR').onclick=()=>openDp('end');
+$('dpdone').onclick=()=>closeDp(true);
+$('dpick').onchange=()=>{
+  const v=$('dpick').value,sv=dpWhich==='start'?v:hhmm(dayS),ev=dpWhich==='end'?v:hhmm(dayE);
+  if(applyDay(sv,ev,true)){$('dstart').value=sv;$('dend').value=ev;$('dpmsg').textContent='';tick()}
+  else $('dpmsg').textContent=dpWhich==='start'?'The start must be at least 30 minutes before the end':'The end must be at least 30 minutes after the start';
+};
+document.addEventListener('click',e=>{if(dpWhich&&!e.target.closest('#dpop,#dayL,#dayR'))closeDp(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dpWhich)closeDp(true)});
+if(!canVib){$('vib').disabled=true;$('vibHelp').hidden=false}
+function rainbow(d=new Date()){return 'hsl('+(calc(d).into/CYCLE*360).toFixed(1)+' 90% 60%)'}
+function tick(){
+  const d=new Date(),c=calc(d),s=Math.ceil(c.left/1000);
+  if(ringSel==='rainbow')document.body.style.setProperty('--pick',rainbow(d));
+  const showSecs=opt.secs||s<=10;
+  const txt=showSecs?String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):(s<=60?'<1 min':Math.ceil(s/60)+' min');
+  $('left').classList.toggle('nosec',!showSecs);
+  setText($('left'),txt);
+  $('arc').style.strokeDasharray=(c.left/CYCLE*100)+' 100';
+  const warn=s<=60,fin=opt.last10&&s<=10;
+  document.body.classList.toggle('warn',warn);
+  document.body.classList.toggle('final',fin);
+  if(fin&&s!==lastSec&&!reduce())$('left').animate([{transform:'scale(1.1)'},{transform:'scale(1)'}],{duration:400,easing:'ease-out'});
+  lastSec=fin?s:0;
+  setText($('status'),warn?'Under 1 minute':'');
+  if(warn&&wasWarn===false){if(opt.warnsay&&on&&canTalk)speak('One minute left');else announce('One minute left')}
+  wasWarn=warn;
+  setText($('now'),fmtFull(d));
+  setText($('next'),fmtFull(new Date(c.end*1000)));
+  if(opt.daybar){
+    const y=d.getFullYear(),mo=d.getMonth(),dd=d.getDate(),a=new Date(y,mo,dd,0,dayS),z=new Date(y,mo,dd,0,dayE);
+    const p=Math.min(1,Math.max(0,(d-a)/(z-a))),pc=Math.floor(p*100);
+    $('dayfill').style.transform='scaleX('+p.toFixed(5)+')';
+    $('day').style.setProperty('--p',p.toFixed(5));
+    const fmt=fmtTime;
+    setText($('dayL'),fmt(a));setText($('dayR'),fmt(z));
+    const la='Start time '+fmt(a)+'. Change',lz='End time '+fmt(z)+'. Change';
+    if($('dayL').getAttribute('aria-label')!==la)$('dayL').setAttribute('aria-label',la);
+    if($('dayR').getAttribute('aria-label')!==lz)$('dayR').setAttribute('aria-label',lz);
+    const winMin=dayE-dayS,w=$('day').clientWidth,key=winMin+'/'+mins+'/'+dayS+'/'+w;
+    if(key!==divKey){
+      divKey=key;
+      $('day').style.setProperty('--n',(winMin/mins).toFixed(4));
+      $('day').style.setProperty('--o',((Math.ceil(dayS/mins)*mins-dayS)/winMin).toFixed(5));
+      $('day').classList.toggle('nodiv',w/(winMin/mins)<6);
+    }
+    const dur=ms=>{const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000);return h?h+'h '+m+'m':m+'m'};
+    const nm=(d-new Date(y,mo,dd))/60000,sess=Math.max(0,Math.ceil(dayE/mins)-Math.floor(nm/mins)-1);
+    const label=d<a?'Starts at '+fmt(a)+', in '+dur(a-d):d>=z?'Ended at '+fmt(z):pc+'% done, '+dur(z-d)+' left, '+sess+(sess===1?' session':' sessions')+' left';
+    setText($('daystat'),label.replace(/, /g,' · '));
+    if(label!==lastDay){lastDay=label;$('day').setAttribute('aria-valuenow',pc);$('day').setAttribute('aria-valuetext',label);$('day').title=label}
+  }
+  if(document.title!==txt+' countdown')document.title=txt+' countdown';
+  if(last&&c.end!==last){
+    if(c.into<5000){
+      flash();buzz();
+      if(!(on&&mode==='voice'))announce('Countdown finished. A new one has started.');
+    }
+    if(on&&mode==='voice'&&c.into<60000)say();
+  }
+  last=c.end;
+  if(on&&ctx&&ctx.state==='running'){
+    if(mode==='chime'&&booked!==c.end){notes=chime(ctx.currentTime+c.left/1000);booked=c.end}
+    if(opt.last10&&c.left<=11000&&tickBooked!==c.end){
+      tickBooked=c.end;beeps=[];
+      for(let n=10;n>=1;n--){const dt=c.left-n*1000;if(dt>-40)beeps.push(beep(ctx.currentTime+Math.max(dt,0)/1000))}
+    }
+  }
+}
+/* messages: one reserved line, so nothing jumps */
+const locked=()=>!!ctx&&ctx.state!=='running';
+function showMsg(){setText($('msg'),awakeNote||(on&&locked()?'Tap anywhere to allow sound':''))}
+/* sound */
+try{on=localStorage.getItem('sound')!=='off'}catch(e){}
+try{ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination);setVol()}catch(e){on=false;ctx=null}
+function showSound(){
+  $('sound').setAttribute('aria-pressed',on);
+  $('sound').title=on?'Turn sound off':'Turn sound on';
+  showMsg();
+}
+async function unlock(){try{await ctx.resume()}catch(e){}showSound();tick()}
+['pointerup','keydown'].forEach(n=>document.addEventListener(n,e=>{if(on&&locked()&&!e.target.closest?.('#sound'))unlock()}));
+$('sound').onclick=async()=>{
+  if(!ctx)return;
+  if(on&&locked()){await unlock();preview();return}
+  on=!on;
+  lsSet('sound',on?'on':'off');
+  if(on){await unlock();preview()}
+  else{cancel();if(canTalk)speechSynthesis.cancel();showSound()}
+  tick();
+};
+$('test').onclick=async()=>{flash();buzz();if(on){if(locked())await unlock();preview()}};
+$('vol').value=Math.round(vol*100);
+$('vol').oninput=e=>{vol=e.target.value/100;setVol();lsSet('vol',vol)};
+$('vol').onchange=async()=>{if(on&&ctx){if(locked())await unlock();preview()}};
+/* alert sound and visual choices */
+function setMode(v){
+  mode=v;cancel();
+  if(canTalk)speechSynthesis.cancel();
+  lsSet('mode',mode);
+  if(on&&ctx)preview();
+  tick();
+}
+$$('input[name=mode]').forEach(i=>{i.checked=i.value===mode;i.onchange=()=>setMode(i.value)});
+if(!canTalk)document.querySelector('input[name=mode][value=voice]').disabled=true;
+$$('input[name=fx]').forEach(i=>{i.checked=i.value===fx;i.onchange=()=>{fx=i.value;clearFx();lsSet('fx',fx);flash()}});
+/* colours */
+function look(bg,ring){
+  bgSel=bg;ringSel=ring;
+  document.body.dataset.bg=bg;
+  const rb=document.querySelector('input[name=bg][value="'+bg+'"]'),rr=document.querySelector('input[name=ring][value="'+ring+'"]');
+  if(rb)rb.checked=true;
+  if(rr)rr.checked=true;
+  const n=parseInt(ring==='rainbow'?'ffffff':ring.slice(1),16),lum=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255);
+  document.body.style.setProperty('--pick',ring==='rainbow'?rainbow():ring);
+  document.body.style.setProperty('--onring',lum>128?'#000':'#fff');
+  lsSet('bg',bg);lsSet('ring',ring);
+}
+{const b=lsGet('bg'),c=lsGet('ring');if(['black','white','grey'].includes(b))bgSel=b;if(c&&document.querySelector('input[name=ring][value="'+c+'"]'))ringSel=c}
+look(bgSel,ringSel);
+$$('input[name=bg]').forEach(i=>i.onchange=()=>look(i.value,ringSel));
+$$('input[name=ring]').forEach(i=>i.onchange=()=>look(bgSel,i.value));
+/* controls fade when idle */
+let idleT=0;
+function showControls(){
+  $('controls').classList.remove('idle');
+  clearTimeout(idleT);
+  idleT=setTimeout(fade,5000);
+}
+function fade(){
+  if(!$('panel').hidden||$('controls').querySelector(':focus-visible')){idleT=setTimeout(fade,2000);return}
+  $('controls').classList.add('idle');
+}
+['pointerdown','pointermove','keydown'].forEach(n=>document.addEventListener(n,showControls,{passive:true}));
+/* settings sheet */
+function panel(open){
+  const p=$('panel'),had=p.contains(document.activeElement);
+  if(open)closeDp(false);
+  p.hidden=!open;
+  $('gear').setAttribute('aria-expanded',open);
+  if(open)p.focus();
+  else if(had)$('gear').focus();
+  showControls();
+}
+$('gear').onclick=()=>panel($('panel').hidden);
+$('close').onclick=()=>panel(false);
+document.addEventListener('click',e=>{if(!$('panel').hidden&&!e.target.closest('#panel,#gear'))panel(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('panel').hidden)panel(false)});
+/* keep screen on */
+let wantAwake=false,wake=null;
+wantAwake=lsGet('awake')==='on';
+if(!('wakeLock' in navigator)){wantAwake=false;$('awake').disabled=true;$('awakeHelp').hidden=false}
+function showAwake(note=''){
+  $('awake').setAttribute('aria-checked',wantAwake);
+  awakeNote=note;showMsg();
+}
+const held=()=>!!wake&&!wake.released;
+async function holdAwake(tapped){
+  if(!wantAwake||document.hidden||held())return;
+  try{
+    wake=await navigator.wakeLock.request('screen');
+    if(!wantAwake){wake.release();return}
+    showAwake();
+  }catch(e){
+    if(tapped!==true){showAwake('Tap anywhere to keep the screen on');return}
+    wantAwake=false;
+    showAwake("Couldn't keep the screen on ("+(e?.name||'blocked')+"). Check that low power mode is off, then try again");
+  }
+}
+$('awake').onclick=()=>{
+  if(wantAwake&&!held()){holdAwake(true);return}
+  wantAwake=!wantAwake;showAwake();
+  lsSet('awake',wantAwake?'on':'off');
+  if(wantAwake)holdAwake(true);else if(wake)wake.release().catch(()=>{});
+};
+document.addEventListener('visibilitychange',()=>holdAwake());
+document.addEventListener('pointerup',e=>{if(!e.target.closest('#awake'))holdAwake(true)});
+showAwake();holdAwake();
+/* full screen */
+$('full').onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else Promise.resolve(document.documentElement.requestFullscreen?.()).catch(()=>{$('full').disabled=true;$('full').title='Full screen unavailable'});
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cancel();tick()}});
+/* countdown length */
+function pick(m){
+  mins=m;CYCLE=m*60000;last=0;wasWarn=null;lastSec=0;cancel();
+  lsSet('mins',m);$('length').value=m;
+  tick();
+}
+$('length').onchange=e=>pick(+e.target.value);
+/* start, with a background worker so timing holds up when the tab is hidden */
+pick(mins);showSound();showControls();
+if(ctx)ctx.onstatechange=showSound;
+let beat=false,fb=0;
+const startFallback=()=>{if(!fb)fb=setInterval(tick,200)};
+try{
+  const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),200)'],{type:'text/javascript'})));
+  w.onmessage=()=>{beat=true;tick()};
+  w.onerror=startFallback;
+}catch(e){startFallback()}
+setTimeout(()=>{if(!beat)startFallback()},2000);
+</script>
+</body>
+</html>
