@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Horizon Timer</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2064%2064%27%3E%3Crect%20width=%2764%27%20height=%2764%27%20rx=%2714%27%20fill=%27%230b0d12%27/%3E%3Crect%20x=%278%27%20y=%277%27%20width=%2748%27%20height=%277%27%20rx=%273.5%27%20fill=%27%234fd1a5%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2739%27%20r=%2717%27%20fill=%27none%27%20stroke=%27%232a2f3a%27%20stroke-width=%276%27/%3E%3Ccircle%20cx=%2732%27%20cy=%2739%27%20r=%2717%27%20fill=%27none%27%20stroke=%27%234fd1a5%27%20stroke-width=%276%27%20stroke-linecap=%27round%27%20stroke-dasharray=%2775%20107%27%20transform=%27rotate%28-90%2032%2039%29%27/%3E%3Cpath%20d=%27M32%2039V29%27%20stroke=%27%234fd1a5%27%20stroke-width=%275%27%20stroke-linecap=%27round%27/%3E%3C/svg%3E">
 <meta name="description" content="A repeating countdown that follows the clock.">
 <meta property="og:title" content="Horizon Timer">
 <meta property="og:description" content="A repeating countdown that follows the clock.">
@@ -26,6 +27,7 @@ circle{fill:none;stroke-width:5}
 #track{stroke:var(--track)}
 #arc{stroke:var(--ring);stroke-linecap:round}
 #soon{stroke:var(--soon);stroke-linecap:round}
+body.warn #soon{display:none}
 .mid{position:absolute;inset:0;display:grid;place-items:center}
 #left{position:relative;top:-.08em;font-size:min(20vw,15vh);font-weight:700;line-height:1}
 #status{position:absolute;left:0;right:0;top:calc(50% + min(10vw,7.5vh) - min(1.6vw,1.2vh) + 1.2vh);color:var(--ring);font-size:min(5vw,3vh)}
